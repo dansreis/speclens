@@ -1,4 +1,3 @@
-import type { PaletteMode } from "@mui/material";
 import { create } from "zustand";
 import { subscribeWithSelector } from "zustand/middleware";
 import { DEFAULT_AI_MODEL_ID, isValidAiModelId } from "../lib/ai";
@@ -10,6 +9,15 @@ import {
 	loadRepoFromPath,
 	type Repo,
 } from "../lib/repoLoader";
+import { type DocumentFont, readDocumentFont } from "../theme/documentFonts";
+import {
+	type AppearanceAccent,
+	type AppearancePreset,
+	readAppearance,
+	resolveThemeMode,
+	SYSTEM_COLOR_QUERY,
+	type ThemePreference,
+} from "../theme/theme";
 import { useCommentsStore } from "./useCommentsStore";
 
 export type TabKey = string;
@@ -26,6 +34,9 @@ export interface RepoSource {
  * and reading it where the value is consumed - no new subscription/hydration.
  */
 export interface AppSettings {
+	appearancePreset: AppearancePreset;
+	appearanceAccent: AppearanceAccent | null;
+	documentFont: DocumentFont;
 	/** Words-per-minute used for the reading-time stat. */
 	readingWpm: number;
 	/** Base color for user-comment highlights (hex); alphas derived at render. */
@@ -56,6 +67,9 @@ export interface AppSettings {
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
+	appearancePreset: "classic",
+	appearanceAccent: null,
+	documentFont: "default",
 	readingWpm: 200,
 	highlightColor: "#fde047",
 	commentsPanelWidth: 340,
@@ -84,6 +98,8 @@ export function sanitizeSettings(raw: unknown): AppSettings {
 	if (!raw || typeof raw !== "object") return DEFAULT_SETTINGS;
 	const r = raw as Record<string, unknown>;
 	return {
+		...readAppearance(r.appearancePreset, r.appearanceAccent),
+		documentFont: readDocumentFont(r.documentFont),
 		readingWpm:
 			typeof r.readingWpm === "number" &&
 			r.readingWpm >= 50 &&
@@ -184,17 +200,28 @@ interface AppState {
 	loadedSignatures: Record<string, string>;
 	addRepoSource: (path: string) => Promise<void>;
 	removeRepoSource: (path: string) => void;
+	repoAccents: ReadonlyMap<string, AppearanceAccent>;
+	setRepoAccent: (path: string, accent: AppearanceAccent | null) => void;
 	reloadAllSources: () => Promise<void>;
 	reloadRepo: (path: string) => Promise<void>;
 	markRepoStale: (path: string) => void;
 	clearRepoStale: (path: string) => void;
 
-	themeMode: PaletteMode;
+	themeMode: ThemePreference;
 	/** Newest known release tag when it's newer than the running version.
 	 * Transient (re-derived from the daily check / its cache); drives the
 	 * About-icon badge and the About dialog banner. */
 	updateAvailableTag: string | null;
-	setThemeMode: (mode: PaletteMode) => void;
+	applyAppearance: (
+		mode: ThemePreference,
+		appearance: Pick<
+			AppSettings,
+			| "appearancePreset"
+			| "appearanceAccent"
+			| "documentFont"
+			| "highlightColor"
+		>,
+	) => void;
 	setUpdateAvailableTag: (tag: string | null) => void;
 	toggleThemeMode: () => void;
 
@@ -315,6 +342,16 @@ const clampZoom = (z: number) =>
 export const useAppStore = create<AppState>()(
 	subscribeWithSelector((set, get) => ({
 		repoSources: [],
+		repoAccents: new Map(),
+		setRepoAccent: (path, accent) =>
+			set((state) => {
+				if (!state.repoSources.some((source) => source.path === path))
+					return state;
+				const repoAccents = new Map(state.repoAccents);
+				if (accent) repoAccents.set(path, accent);
+				else repoAccents.delete(path);
+				return { repoAccents };
+			}),
 		repos: [],
 		reposLoading: false,
 		blockingLoad: false,
@@ -376,7 +413,8 @@ export const useAppStore = create<AppState>()(
 			}
 		},
 		removeRepoSource: (path) => {
-			const { selectedRepoId, staleRepos, loadedSignatures } = get();
+			const { selectedRepoId, staleRepos, loadedSignatures, repoAccents } =
+				get();
 			// Removing a repo tears down all of its persisted state together, so
 			// no orphaned cache or comments can be left behind regardless of caller.
 			// sourcesDelete is explicit because the write-through subscription skips
@@ -387,7 +425,10 @@ export const useAppStore = create<AppState>()(
 			void useCommentsStore.getState().deleteCommentsForRepo(path);
 			const { [path]: _removedStale, ...restStale } = staleRepos;
 			const { [path]: _removedSig, ...restSigs } = loadedSignatures;
+			const remainingAccents = new Map(repoAccents);
+			remainingAccents.delete(path);
 			set({
+				repoAccents: remainingAccents,
 				repoSources: get().repoSources.filter((s) => s.path !== path),
 				repos: get().repos.filter((r) => r.id !== path),
 				selectedRepoId: selectedRepoId === path ? null : selectedRepoId,
@@ -491,16 +532,27 @@ export const useAppStore = create<AppState>()(
 			}
 		},
 
-		themeMode: window.matchMedia("(prefers-color-scheme: dark)").matches
-			? "dark"
-			: "light",
+		themeMode: "system",
 		updateAvailableTag: null,
 		setUpdateAvailableTag: (tag: string | null) =>
 			set({ updateAvailableTag: tag }),
-		setThemeMode: (mode) => set({ themeMode: mode }),
+		applyAppearance: (mode, appearance) =>
+			set((state) => ({
+				themeMode: mode,
+				settings: {
+					...state.settings,
+					...appearance,
+				},
+			})),
 		toggleThemeMode: () =>
 			set((state) => ({
-				themeMode: state.themeMode === "light" ? "dark" : "light",
+				themeMode:
+					resolveThemeMode(
+						state.themeMode,
+						window.matchMedia(SYSTEM_COLOR_QUERY).matches,
+					) === "light"
+						? "dark"
+						: "light",
 			})),
 
 		selectedRepoId: null,

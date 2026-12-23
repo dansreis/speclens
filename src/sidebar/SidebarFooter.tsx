@@ -1,4 +1,3 @@
-import CheckIcon from "@mui/icons-material/Check";
 import DarkModeIcon from "@mui/icons-material/DarkMode";
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import LightModeIcon from "@mui/icons-material/LightMode";
@@ -25,11 +24,12 @@ import {
 	Tooltip,
 	Typography,
 } from "@mui/material";
-import { alpha } from "@mui/material/styles";
+import { useTheme } from "@mui/material/styles";
 import { useState } from "react";
-import { HIGHLIGHT_COLORS, useAppStore } from "../store/useAppStore";
+import { useAppStore } from "../store/useAppStore";
 import { AboutDialog } from "./AboutDialog";
 import { AiSettingsSection } from "./AiSettingsSection";
+import { AppearanceSettingsSection } from "./AppearanceSettingsSection";
 
 interface Props {
 	collapsed?: boolean;
@@ -65,7 +65,7 @@ function SettingRow({
 }
 
 export function SidebarFooter({ collapsed = false }: Props) {
-	const themeMode = useAppStore((s) => s.themeMode);
+	const themeMode = useTheme().palette.mode;
 	const toggleThemeMode = useAppStore((s) => s.toggleThemeMode);
 	const highlightEars = useAppStore((s) => s.highlightEars);
 	const toggleHighlightEars = useAppStore((s) => s.toggleHighlightEars);
@@ -190,6 +190,7 @@ export function SidebarFooter({ collapsed = false }: Props) {
 					<Tab label="General" />
 					<Tab label="Reading" />
 					<Tab label="AI" />
+					<Tab label="Appearance" />
 				</Tabs>
 				<DialogContent
 					sx={{
@@ -242,50 +243,6 @@ export function SidebarFooter({ collapsed = false }: Props) {
 									</Box>
 								}
 							/>
-							<SettingRow
-								title="Highlight color"
-								caption="Color used for comment highlights in the document."
-							>
-								<Stack direction="row" spacing={1.5}>
-									{HIGHLIGHT_COLORS.map((color) => {
-										const selected = settings.highlightColor === color;
-										return (
-											<Box
-												key={color}
-												component="button"
-												type="button"
-												aria-label={`Highlight color ${color}`}
-												aria-pressed={selected}
-												onClick={() => setSetting("highlightColor", color)}
-												sx={{
-													width: 28,
-													height: 28,
-													p: 0,
-													borderRadius: "50%",
-													cursor: "pointer",
-													bgcolor: alpha(color, 0.85),
-													border: 2,
-													borderColor: selected
-														? "text.primary"
-														: "transparent",
-													display: "flex",
-													alignItems: "center",
-													justifyContent: "center",
-													transition: "transform 100ms",
-													"&:hover": { transform: "scale(1.1)" },
-												}}
-											>
-												{selected && (
-													<CheckIcon
-														sx={{ fontSize: 16, color: "rgba(0,0,0,0.7)" }}
-													/>
-												)}
-											</Box>
-										);
-									})}
-								</Stack>
-							</SettingRow>
-
 							<SettingRow
 								title="Comments panel width"
 								caption={`Width of the comments panel. Currently ${settings.commentsPanelWidth}px.`}
@@ -424,6 +381,7 @@ export function SidebarFooter({ collapsed = false }: Props) {
 						</Stack>
 					)}
 					{settingsTab === 2 && <AiSettingsSection />}
+					{settingsOpen && settingsTab === 3 && <AppearanceSettingsSection />}
 				</DialogContent>
 				<DialogActions
 					sx={{
