@@ -4,6 +4,7 @@ import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlined";
 import FolderOffIcon from "@mui/icons-material/FolderOff";
 import GroupIcon from "@mui/icons-material/Group";
 import LockIcon from "@mui/icons-material/Lock";
+import PaletteOutlinedIcon from "@mui/icons-material/PaletteOutlined";
 import RefreshIcon from "@mui/icons-material/Refresh";
 import UnfoldMoreIcon from "@mui/icons-material/UnfoldMore";
 import {
@@ -24,10 +25,12 @@ import {
 	Tooltip,
 	Typography,
 } from "@mui/material";
+import { useTheme } from "@mui/material/styles";
 import { useEffect, useState } from "react";
 import type { Repo, RepoType } from "../lib/repoLoader";
 import { type RepoSource, useAppStore } from "../store/useAppStore";
 import { useCommentsStore } from "../store/useCommentsStore";
+import { APPEARANCE_ACCENTS, accentColor } from "../theme/theme";
 import { pickAndAddRepoSource } from "./addRepo";
 
 function typeIcon(type: RepoType) {
@@ -60,6 +63,10 @@ export function RepositorySwitcher({ collapsed = false }: SwitcherProps) {
 	const reloadRepo = useAppStore((s) => s.reloadRepo);
 	const staleRepos = useAppStore((s) => s.staleRepos);
 	const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
+	const repoAccents = useAppStore((s) => s.repoAccents);
+	const setRepoAccent = useAppStore((s) => s.setRepoAccent);
+	const colorMode = useTheme().palette.mode;
+	const [accentSource, setAccentSource] = useState<RepoSource | null>(null);
 	const [pendingDelete, setPendingDelete] = useState<RepoSource | null>(null);
 	const commentsForRepo = pendingDelete
 		? allComments.filter((c) => c.repoId === pendingDelete.path).length
@@ -291,6 +298,8 @@ export function RepositorySwitcher({ collapsed = false }: SwitcherProps) {
 					const isMissing = source.missing || !repo;
 					const isActive = repo?.id === active?.id && !!repo;
 					const shortcutIdx = !isMissing && repo ? ++loadedIndex : null;
+					const accent = repoAccents.get(source.path);
+					const color = accent && accentColor(accent, colorMode);
 					return (
 						<MenuItem
 							key={source.path}
@@ -313,7 +322,8 @@ export function RepositorySwitcher({ collapsed = false }: SwitcherProps) {
 									height: 24,
 									borderRadius: 0.75,
 									border: 1,
-									borderColor: isMissing ? "warning.main" : "divider",
+									borderColor:
+										color ?? (isMissing ? "warning.main" : "divider"),
 									display: "flex",
 									alignItems: "center",
 									justifyContent: "center",
@@ -358,6 +368,20 @@ export function RepositorySwitcher({ collapsed = false }: SwitcherProps) {
 									{shortcutIdx}
 								</Typography>
 							)}
+							<Tooltip title="Repository accent" placement="left" arrow>
+								<IconButton
+									size="small"
+									aria-label={`Change accent for ${source.path}`}
+									onClick={(event) => {
+										event.stopPropagation();
+										handleClose();
+										setAccentSource(source);
+									}}
+									sx={{ color: color ?? "text.secondary" }}
+								>
+									<PaletteOutlinedIcon sx={{ fontSize: 16 }} />
+								</IconButton>
+							</Tooltip>
 							<Tooltip title="Remove from list" placement="left" arrow>
 								<IconButton
 									size="small"
@@ -401,6 +425,61 @@ export function RepositorySwitcher({ collapsed = false }: SwitcherProps) {
 					/>
 				</MenuItem>
 			</Menu>
+			<Dialog
+				open={accentSource !== null}
+				onClose={() => setAccentSource(null)}
+				fullWidth
+				maxWidth="xs"
+			>
+				<DialogTitle>Repository accent</DialogTitle>
+				<DialogContent>
+					<DialogContentText sx={{ mb: 1, overflowWrap: "anywhere" }}>
+						{accentSource?.path}
+					</DialogContentText>
+					{accentSource && (
+						<>
+							<Button
+								aria-pressed={!repoAccents.has(accentSource.path)}
+								fullWidth
+								sx={{ justifyContent: "flex-start" }}
+								onClick={() => {
+									setRepoAccent(accentSource.path, null);
+									setAccentSource(null);
+								}}
+							>
+								No accent
+							</Button>
+							{APPEARANCE_ACCENTS.map(({ id, label, [colorMode]: color }) => (
+								<Button
+									key={id}
+									aria-pressed={repoAccents.get(accentSource.path) === id}
+									fullWidth
+									sx={{ justifyContent: "flex-start" }}
+									onClick={() => {
+										setRepoAccent(accentSource.path, id);
+										setAccentSource(null);
+									}}
+								>
+									<Box
+										aria-hidden
+										sx={{
+											bgcolor: color,
+											width: 10,
+											height: 10,
+											borderRadius: "50%",
+											mr: 1,
+										}}
+									/>
+									{label}
+								</Button>
+							))}
+						</>
+					)}
+				</DialogContent>
+				<DialogActions>
+					<Button onClick={() => setAccentSource(null)}>Close</Button>
+				</DialogActions>
+			</Dialog>
 			<Dialog
 				open={!!pendingDelete}
 				onClose={() => setPendingDelete(null)}

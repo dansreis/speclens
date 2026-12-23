@@ -1,0 +1,11 @@
+Bundled document fonts
+
+JetBrains Mono, Fira Code, Cascadia Mono and Source Code Pro are distributed
+under the SIL Open Font License 1.1. See the accompanying *-OFL.txt files
+for their copyright notices and license terms.
+
+The unmodified variable font binaries and their license texts come from
+the ofl/ directory of the Google Fonts distribution at commit
+ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9.
+
+https://github.com/google/fonts/tree/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl

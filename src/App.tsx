@@ -47,7 +47,8 @@ import {
 	useAppStore,
 } from "./store/useAppStore";
 import { useCommentsStore } from "./store/useCommentsStore";
-import { createAppTheme } from "./theme/theme";
+import { accentColor, createAppTheme } from "./theme/theme";
+import { useThemeMode } from "./theme/useThemeMode";
 import { Breadcrumbs } from "./views/Breadcrumbs";
 import { ChangesView } from "./views/ChangesView";
 import { ChecksView } from "./views/ChecksView";
@@ -87,7 +88,9 @@ export function HydrationGate({ children }: { children: React.ReactNode }) {
 }
 
 function App() {
-	const themeMode = useAppStore((s) => s.themeMode);
+	const themeMode = useThemeMode(useAppStore((s) => s.themeMode));
+	const appearancePreset = useAppStore((s) => s.settings.appearancePreset);
+	const appearanceAccent = useAppStore((s) => s.settings.appearanceAccent);
 	const view = useAppStore((s) => s.view);
 	const selectedRepoId = useAppStore((s) => s.selectedRepoId);
 	const selectedChangeKey = useAppStore((s) => s.selectedChangeKey);
@@ -105,7 +108,10 @@ function App() {
 	const reloadAllSources = useAppStore((s) => s.reloadAllSources);
 	const reposLoading = useAppStore((s) => s.reposLoading);
 	const blockingLoad = useAppStore((s) => s.blockingLoad);
-	const theme = useMemo(() => createAppTheme(themeMode), [themeMode]);
+	const theme = useMemo(
+		() => createAppTheme(themeMode, appearancePreset, appearanceAccent),
+		[themeMode, appearancePreset, appearanceAccent],
+	);
 	const allComments = useCommentsStore((s) => s.comments);
 	const summaryUnseen = useAiStore((s) => s.docSummary.unseen);
 	const summaryTitle = useAiStore((s) => s.docSummary.title);
@@ -269,6 +275,9 @@ function App() {
 	}, []);
 
 	const activeRepo = repos.find((r) => r.id === selectedRepoId) ?? repos[0];
+	const activeRepoAccent = useAppStore(
+		(s) => activeRepo && s.repoAccents.get(activeRepo.id),
+	);
 
 	const activeChange = useMemo(() => {
 		if (!activeRepo) return null;
@@ -464,6 +473,32 @@ function App() {
 								</span>
 							</Tooltip>
 						</Box>
+						{activeRepo && (
+							<Box
+								sx={{
+									display: "flex",
+									alignItems: "center",
+									gap: 0.75,
+									minWidth: 0,
+								}}
+							>
+								{activeRepoAccent && (
+									<Box
+										aria-hidden
+										sx={{
+											width: 8,
+											height: 8,
+											flexShrink: 0,
+											borderRadius: "50%",
+											bgcolor: accentColor(activeRepoAccent, themeMode),
+										}}
+									/>
+								)}
+								<Typography noWrap variant="body2" title={activeRepo.name}>
+									{activeRepo.name}
+								</Typography>
+							</Box>
+						)}
 						<Breadcrumbs activeChange={activeChange} />
 						<Box sx={{ flex: 1 }} />
 						<ButtonBase

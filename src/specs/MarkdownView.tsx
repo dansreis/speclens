@@ -44,6 +44,7 @@ import { checksByAnchorText, type SpecCheckResult } from "../lib/specChecks";
 import { useCurrentDocument } from "../lib/useCurrentDocument";
 import { useAppStore } from "../store/useAppStore";
 import { useCommentsStore } from "../store/useCommentsStore";
+import { DEFAULT_CODE_FONT, documentFontFamily } from "../theme/documentFonts";
 import { useSpecCheckResults } from "./useSpecChecks";
 
 // Lazy: mermaid is ~3 MB across its chunks and only needed when a document
@@ -135,6 +136,8 @@ export function MarkdownView({
 	const selectedRepoId = useAppStore((s) => s.selectedRepoId);
 	const markdownZoom = useAppStore((s) => s.markdownZoom);
 	const highlightEars = useAppStore((s) => s.highlightEars);
+	const documentFont = useAppStore((s) => s.settings.documentFont);
+	const fontFamily = documentFontFamily(documentFont);
 	const highlightColor = useAppStore((s) => s.settings.highlightColor);
 	const flashAnim = useMemo(
 		() => makeFlashAnim(highlightColor),
@@ -537,6 +540,7 @@ export function MarkdownView({
 				ref={contentRef}
 				sx={{
 					fontSize: `${markdownZoom}rem`,
+					fontFamily,
 					transition: "font-size 150ms ease-out",
 					"& h1": {
 						fontSize: "2.125em",
@@ -574,7 +578,7 @@ export function MarkdownView({
 						py: 0.25,
 						borderRadius: 0.5,
 						bgcolor: "action.hover",
-						fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
+						fontFamily: fontFamily ?? DEFAULT_CODE_FONT,
 						fontSize: "0.875em",
 					},
 					"& pre": {
@@ -610,7 +614,7 @@ export function MarkdownView({
 						border: 1,
 						borderColor: "divider",
 						bgcolor: "background.paper",
-						fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
+						fontFamily: fontFamily ?? DEFAULT_CODE_FONT,
 						fontSize: "0.8125em",
 						lineHeight: 1.4,
 						boxShadow: "inset 0 -1px 0 0",

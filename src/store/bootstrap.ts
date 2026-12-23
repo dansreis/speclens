@@ -1,4 +1,3 @@
-import type { PaletteMode } from "@mui/material";
 import {
 	commentsAll,
 	kvGetAll,
@@ -7,6 +6,12 @@ import {
 	sourcesAll,
 	sourcesReplaceAll,
 } from "../lib/db";
+import {
+	type AppearanceAccent,
+	readAccent,
+	readThemeMode,
+	type ThemePreference,
+} from "../theme/theme";
 import { type AppSettings, sanitizeSettings, useAppStore } from "./useAppStore";
 import { hydrateCommentsFromRows, useCommentsStore } from "./useCommentsStore";
 
@@ -20,6 +25,7 @@ const KV_KEYS = [
 	"highlightEars",
 	"tutorialSeen",
 	"settings",
+	"repoAccents",
 ] as const;
 type KvKey = (typeof KV_KEYS)[number];
 
@@ -44,17 +50,14 @@ export function bootstrap(): Promise<void> {
 		]);
 
 		const patch: Partial<{
-			themeMode: PaletteMode;
+			themeMode: ThemePreference;
 			sidebarCollapsed: boolean;
 			selectedRepoId: string | null;
 			markdownZoom: number;
 			highlightEars: boolean;
 			tutorialSeen: boolean;
 			settings: AppSettings;
-		}> = {};
-		if (kv.themeMode === "light" || kv.themeMode === "dark") {
-			patch.themeMode = kv.themeMode;
-		}
+		}> = { themeMode: readThemeMode(kv.themeMode) };
 		if (typeof kv.sidebarCollapsed === "boolean") {
 			patch.sidebarCollapsed = kv.sidebarCollapsed;
 		}
@@ -74,8 +77,22 @@ export function bootstrap(): Promise<void> {
 			patch.settings = sanitizeSettings(kv.settings);
 		}
 
+		const repoAccents = new Map<string, AppearanceAccent>();
+		if (
+			kv.repoAccents &&
+			typeof kv.repoAccents === "object" &&
+			!Array.isArray(kv.repoAccents)
+		) {
+			const stored = kv.repoAccents as Record<string, unknown>;
+			for (const { path } of sources) {
+				const accent = readAccent(stored[path]);
+				if (accent) repoAccents.set(path, accent);
+			}
+		}
+
 		useAppStore.setState({
 			...patch,
+			repoAccents,
 			repoSources: sources.map((s) => ({ path: s.path, missing: false })),
 			// Enter the loading state up front (before the App effect kicks off
 			// reloadAllSources) so the splash covers the gap with no flash of the
@@ -141,6 +158,18 @@ function attachWriteThrough(): void {
 	useAppStore.subscribe(
 		(s) => s.settings,
 		(v) => writeSettingsDebounced(v),
+	);
+
+	let repoAccentWrites = Promise.resolve();
+	useAppStore.subscribe(
+		(s) => s.repoAccents,
+		(accents) => {
+			repoAccentWrites = repoAccentWrites
+				.then(() => kvSet("repoAccents", Object.fromEntries(accents)))
+				.catch((error: unknown) =>
+					console.error("Could not save repository accents", error),
+				);
+		},
 	);
 
 	useAppStore.subscribe(
